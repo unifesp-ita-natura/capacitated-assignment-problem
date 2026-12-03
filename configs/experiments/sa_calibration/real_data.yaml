@@ -1,0 +1,54 @@
+experiment_name: sa_real_data
+description:
+  goal: >
+    Comparar SA x MIP nos dados reais (~568 setores) com o SA calibrado, e não com
+    os parâmetros padrão (que param em ~1.146 iterações e ficaram 127,7% acima do
+    limite inferior).
+  hypothesis: >
+    Com o SA calibrado e o orçamento inteiro gasto (α derivado do orçamento, sem
+    estagnação), o gap contra a referência do MIP cai muito; 1M iterações deve
+    ficar abaixo de 200k, já que 200k dão poucos movimentos por (setor, combinação).
+  design_note: >
+    Instância real montada com o mesmo código do sa_certified_gap (build_instance_for_cycles).
+    Orçamentos 200k e 1M; configs lhs_32 (fitness de amplitude) e tpe_b0_04 (peak_std);
+    8 seeds; o default do repositório entra como linha de base. O MIP de referência é
+    um subcomando separado (`mip`) para poder rodar numa máquina com mais memória.
+  status: requested_by_professor
+
+# Mesma instância da Seção 5.3 do relatório (experiments/sa_certified_gap, 2026-11-02):
+# configs/pipeline.yaml do main (previsão hierárquica, city_grouping: sector), 6 ciclos,
+# todos os setores. Precisa rodar a partir do main.
+pipeline_config: configs/pipeline.yaml
+n_cycles: 6
+max_sectors: null
+output_dir: experiments/sa_calibration/outputs/real_data_hierarchical
+
+# Referência: melhor limite inferior do Gurobi em 2 h (sa_certified_gap). Usado no `report`
+# quando não há mip_reference.json; o incumbente dessa execução foi 16.350.
+lower_bound: 16283
+
+# O SA padrão com a seed 42 deu 37.077 no documento; `check` confere isso antes de tudo.
+sanity: {seed: 42, expected_objective: 37077}
+n_workers: 0               # 0 = todos os núcleos da máquina
+
+budgets: [200000, 1000000]
+trace_every: 5000
+
+mip:
+  solver: appsi_gurobi     # troque para appsi_highs se não houver licença Gurobi
+  mip_rel_gap: 0.0001
+  time_limit: 3600         # segundos; se não fechar, o gap é medido contra o limite inferior
+  extra_options:
+    Threads: 4
+    NodefileStart: 0.5
+    SoftMemLimit: 8.0
+
+sa_seeds: [101, 102, 103, 104, 105, 106, 107, 108]
+
+sa_configs:
+  # lhs_32, a recomendação do REPORT.md (fitness de amplitude, igual ao objetivo do MIP).
+  lhs_32_range:
+    {initial_temperature: 257.24750757958907, min_temperature: 0.011046064901330649, sector_bias: 0.7693508846294949, destination_bias: 0.24677194539982686, penalty_coefficient: 146.35163758759955, energy_mode: range}
+  # tpe_b0_04, recomendada pelo fine-tuning peak_std (a mesma de scale800_long.yaml).
+  tuned_peak_std:
+    {initial_temperature: 20273.98334487975, min_temperature: 6.182498621764997, sector_bias: 0.2625420089142143, destination_bias: 0.7836051510233553, penalty_coefficient: 310.8830628790512, energy_mode: peak_std_breach, w_std: 1.9976341220491365, w_range: 0.3242119688600368}
